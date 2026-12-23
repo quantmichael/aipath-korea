@@ -22,6 +22,23 @@ templates = Environment(loader=FileSystemLoader(ROOT / "aipath/templates"), auto
 templates.filters["markdown"] = lambda value: Markup(markdown.render(value))
 templates.filters["date"] = lambda value: instant(value).astimezone(ZoneInfo("Asia/Seoul")).strftime("%Y.%m.%d") if value else "미확인"
 
+# Google AdSense (aipath.kr publisher ID) — snippet, ads.txt and the CSP sources its script needs.
+ADS_TXT = "google.com, pub-4675290880309879, DIRECT, f08c47fec0942fa0\n"
+PLANNER_PATH = ROOT / "tools" / "timezone-meeting-planner" / "index.html"
+_ADSENSE_SCRIPT = "https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://adservice.google.com https://fundingchoicesmessages.google.com https://*.googleadservices.com"
+_ADSENSE_IMG = "https://*.googlesyndication.com https://*.google.com https://*.gstatic.com https://*.doubleclick.net https://*.googleusercontent.com https://pagead2.googlesyndication.com"
+_ADSENSE_CONNECT = "https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://*.googletagmanager.com"
+_ADSENSE_FRAME = "https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.googleadservices.com https://tpc.googlesyndication.com"
+SITE_CSP = ("default-src 'none'; style-src 'self'; "
+            f"script-src 'self' {_ADSENSE_SCRIPT}; img-src 'self' data: {_ADSENSE_IMG}; "
+            f"connect-src 'self' {_ADSENSE_CONNECT}; frame-src {_ADSENSE_FRAME}; "
+            "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+# The timezone planner is one self-contained HTML page (inline style + inline script).
+TOOL_CSP = ("default-src 'none'; style-src 'self' 'unsafe-inline'; "
+            f"script-src 'self' 'unsafe-inline' {_ADSENSE_SCRIPT}; img-src 'self' data: {_ADSENSE_IMG}; "
+            f"connect-src 'self' {_ADSENSE_CONNECT}; frame-src {_ADSENSE_FRAME}; "
+            "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+
 
 def create_app(store: Path = DEFAULT_STORE, *, pilot_token: str | None = None,
                public_shell: bool = False, public_reader=None):
@@ -47,12 +64,13 @@ def create_app(store: Path = DEFAULT_STORE, *, pilot_token: str | None = None,
         else:
             response = await call_next(request)
         public_cache = public_shell and public_reader is None
+        tool_route = request.url.path.rstrip("/") == "/tools/timezone-meeting-planner"
         response.headers.update({"Cache-Control": "public, max-age=300" if public_cache else "no-store",
                                  "CDN-Cache-Control": "max-age=300" if public_cache else "no-store",
                                  "Vercel-CDN-Cache-Control": "max-age=300" if public_cache else "no-store",
                                  "X-Robots-Tag": "index, follow" if public_shell else "noindex, nofollow, noarchive",
                                  "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
-                                 "Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"})
+                                 "Content-Security-Policy": TOOL_CSP if tool_route else SITE_CSP})
         return response
 
     def pilot_authenticated(request: Request):
@@ -109,12 +127,35 @@ def create_app(store: Path = DEFAULT_STORE, *, pilot_token: str | None = None,
     @app.head("/robots.txt", response_class=PlainTextResponse)
     @app.get("/robots.txt", response_class=PlainTextResponse)
     def robots():
-        return "User-agent: *\nAllow: /\n" if public_shell else "User-agent: *\nDisallow: /\n"
+        return "User-agent: *\nAllow: /\nSitemap: https://www.aipath.kr/sitemap.xml\n" if public_shell else "User-agent: *\nDisallow: /\n"
 
     @app.head("/sitemap.xml")
     @app.get("/sitemap.xml")
     def sitemap():
-        return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>', media_type="application/xml")
+        if not public_shell:
+            return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>', media_type="application/xml")
+        urls = "".join(f"<url><loc>https://www.aipath.kr{path}</loc></url>"
+                       for path in ("/", "/tools/timezone-meeting-planner/", "/privacy"))
+        return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + "</urlset>", media_type="application/xml")
+
+    @app.head("/ads.txt")
+    @app.get("/ads.txt", response_class=PlainTextResponse)
+    def ads_txt():
+        return PlainTextResponse(ADS_TXT, media_type="text/plain; charset=utf-8")
+
+    @app.head("/privacy")
+    @app.head("/privacy/")
+    @app.get("/privacy", response_class=HTMLResponse)
+    @app.get("/privacy/", response_class=HTMLResponse)
+    def privacy():
+        return render("privacy.html", title="개인정보처리방침", description="AIPATH 개인정보처리방침 · 쿠키와 Google AdSense 광고, 맞춤형 광고 거부 방법 안내")
+
+    @app.head("/tools/timezone-meeting-planner")
+    @app.head("/tools/timezone-meeting-planner/")
+    @app.get("/tools/timezone-meeting-planner", response_class=HTMLResponse)
+    @app.get("/tools/timezone-meeting-planner/", response_class=HTMLResponse)
+    def timezone_planner():
+        return HTMLResponse(PLANNER_PATH.read_text(encoding="utf-8"))
 
     @app.head("/{path:path}", response_class=HTMLResponse)
     @app.get("/{path:path}", response_class=HTMLResponse)

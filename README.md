@@ -4,7 +4,7 @@
 
 ## 현재 구현
 
-- Python/FastAPI와 Jinja 템플릿으로 홈, 섹션별 목록·상세, 편집·출처 정책, 빈 화면과 오류 화면을 제공합니다. `app.py`가 Vercel 진입점입니다.
+- Python/FastAPI와 Jinja 템플릿으로 홈, 섹션별 목록·상세, 편집·출처 정책, 개인정보처리방침(`/privacy`), 타임존 미팅 플래너(`/tools/timezone-meeting-planner/`), 빈 화면과 오류 화면을 제공합니다. `app.py`가 Vercel 진입점입니다. `Google AdSense` 게시자 확인용 `ads.txt`(`/ads.txt`)와 헤드 스크립트를 포함합니다.
 - 서버는 기존 `aipath-korea` Supabase 프로젝트의 `aipath2_public_content` 뷰만 읽습니다. `AIPATH2_SUPABASE_PUBLISHABLE_KEY`가 없으면 목록은 비어 있고, 설정된 DB 요청이 실패하면 503을 반환합니다.
 - 공개 뷰에는 `published` 글의 `approved` revision만 투영됩니다. 원본 article·revision 테이블, 비공개 초안과 검토 기록은 공개 읽기 경로에 포함되지 않습니다.
 - 목록은 섹션당 12건씩 페이지를 나누고, 상세 화면에는 출처 링크와 관련 글을 표시합니다. Markdown의 원시 HTML은 이스케이프하고 이미지는 비활성화합니다. 프롬프트 복사 기능은 사이트의 JavaScript로 제공합니다.
@@ -30,7 +30,7 @@ python3 -m venv .venv
 
 2026-12-02 정책에 따라 검증된 공식 1차 출처의 **확인 가능한 사실**은 독자적인 AI NOW 기사로 보도할 수 있습니다. 공식 문서의 기능·조건을 확인한 독자적인 AI TIPS와 PROMPT LAB은 실제 실험 없이도 문서 기반 안내로 게시할 수 있습니다. 이 경우 각각 `AIPATH 직접 실행 미실시`, `비교 실험 미실시`를 밝히고 예시 출력을 가상으로 표시하며, 테스트 기록은 빈 배열과 `tests_checked_at=null`로 둡니다. 실제 수행 결과나 성능 개선 주장은 확인 가능한 수행·비교 기록이 있을 때만 사용합니다. 공식 자료의 사실 확인은 원문 문장·이미지·코드·프롬프트의 복제 허가가 아닙니다.
 
-재검토 예정일은 운영 알림이며 지난 날짜만으로 공개 글을 자동 비공개 처리하지 않습니다. 명시적인 권한 철회·허가 종료 또는 중대한 오류가 확인되면 회수합니다. 공개 사이트에는 별도 방문자 분석 도구나 추적 스크립트를 넣지 않았습니다.
+재검토 예정일은 운영 알림이며 지난 날짜만으로 공개 글을 자동 비공개 처리하지 않습니다. 명시적인 권한 철회·허가 종료 또는 중대한 오류가 확인되면 회수합니다. 공개 사이트에는 별도 방문자 분석 도구나 추적 스크립트를 넣지 않았으며, Google AdSense 광고 스크립트만 포함합니다.
 
 ## 코드 구성
 
@@ -39,7 +39,8 @@ python3 -m venv .venv
 | `app.py` | Vercel용 공개 앱 진입점과 읽기 설정 |
 | `aipath/supabase_content.py` | 공개 Supabase 뷰 요청과 응답 필드 검증 |
 | `aipath/web.py` | 라우팅, 공개 HTML, 보안 헤더와 오류 응답 |
-| `aipath/templates/` | 홈·목록·상세·정책 화면 |
+| `aipath/templates/` | 홈·목록·상세·정책·개인정보처리방침 화면 |
+| `tools/timezone-meeting-planner/` | 타임존 미팅 플래너 도구 페이지 (자체 HTML·스크립트) |
 | `static/` | 스타일, 프롬프트 복사 스크립트, 브랜드 자산 |
 | `settings.json` | 이 배포의 게시·수집·외부 AI·분석 기능 비활성 설정 |
 

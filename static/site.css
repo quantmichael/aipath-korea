@@ -525,6 +525,7 @@ img {
 .footer-links {
   display:flex;
   justify-content:flex-end;
+  flex-wrap:wrap;
   gap:40px;
   font-size:12px
 }

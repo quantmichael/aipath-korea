@@ -4,7 +4,7 @@
 
 ## 현재 구현
 
-- Python/FastAPI와 Jinja 템플릿으로 홈, 섹션별 목록·상세, 편집·출처 정책, 개인정보처리방침(`/privacy`), 타임존 미팅 플래너(`/tools/timezone-meeting-planner/`), 빈 화면과 오류 화면을 제공합니다. `app.py`가 Vercel 진입점입니다. `Google AdSense` 게시자 확인용 `ads.txt`(`/ads.txt`)와 헤드 스크립트를 포함합니다.
+- Python/FastAPI와 Jinja 템플릿으로 홈, 섹션별 목록·상세, 편집·출처 정책, 개인정보처리방침(`/privacy`), 타임존 미팅 플래너(`/tools/timezone-meeting-planner/`), 로컬 PDF 병합·분할(`/tools/local-pdf-tools/`), 빈 화면과 오류 화면을 제공합니다. `app.py`가 Vercel 진입점입니다. `Google AdSense` 게시자 확인용 `ads.txt`(`/ads.txt`)와 헤드 스크립트를 포함합니다.
 - 서버는 기존 `aipath-korea` Supabase 프로젝트의 `aipath2_public_content` 뷰만 읽습니다. `AIPATH2_SUPABASE_PUBLISHABLE_KEY`가 없으면 목록은 비어 있고, 설정된 DB 요청이 실패하면 503을 반환합니다.
 - 공개 뷰에는 `published` 글의 `approved` revision만 투영됩니다. 원본 article·revision 테이블, 비공개 초안과 검토 기록은 공개 읽기 경로에 포함되지 않습니다.
 - 목록은 섹션당 12건씩 페이지를 나누고, 상세 화면에는 출처 링크와 관련 글을 표시합니다. Markdown의 원시 HTML은 이스케이프하고 이미지는 비활성화합니다. 프롬프트 복사 기능은 사이트의 JavaScript로 제공합니다.
@@ -41,6 +41,7 @@ python3 -m venv .venv
 | `aipath/web.py` | 라우팅, 공개 HTML, 보안 헤더와 오류 응답 |
 | `aipath/templates/` | 홈·목록·상세·정책·개인정보처리방침 화면 |
 | `tools/timezone-meeting-planner/` | 타임존 미팅 플래너 도구 페이지 (자체 HTML·스크립트) |
+| `tools/local-pdf-tools/` | 로컬 PDF 병합·분할 도구 페이지 (자체 HTML·인라인 스크립트 + `vendor/pdf-lib.min.js`) |
 | `static/` | 스타일, 프롬프트 복사 스크립트, 브랜드 자산 |
 | `settings.json` | 이 배포의 게시·수집·외부 AI·분석 기능 비활성 설정 |
 

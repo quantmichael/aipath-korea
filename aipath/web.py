@@ -7,7 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markdown_it import MarkdownIt
@@ -25,10 +25,16 @@ templates.filters["date"] = lambda value: instant(value).astimezone(ZoneInfo("As
 # Google AdSense (aipath.kr publisher ID) — snippet, ads.txt and the CSP sources its script needs.
 ADS_TXT = "google.com, pub-4675290880309879, DIRECT, f08c47fec0942fa0\n"
 PLANNER_PATH = ROOT / "tools" / "timezone-meeting-planner" / "index.html"
-_ADSENSE_SCRIPT = "https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://adservice.google.com https://fundingchoicesmessages.google.com https://*.googleadservices.com"
-_ADSENSE_IMG = "https://*.googlesyndication.com https://*.google.com https://*.gstatic.com https://*.doubleclick.net https://*.googleusercontent.com https://pagead2.googlesyndication.com"
-_ADSENSE_CONNECT = "https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://*.googletagmanager.com"
-_ADSENSE_FRAME = "https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.googleadservices.com https://tpc.googlesyndication.com"
+LOCAL_PDF_TOOLS_DIR = ROOT / "tools" / "local-pdf-tools"
+LOCAL_PDF_TOOLS_PATH = "/tools/local-pdf-tools"
+LOCAL_PDF_TOOLS_INDEX = LOCAL_PDF_TOOLS_DIR / "index.html"
+LOCAL_PDF_TOOLS_VENDOR = LOCAL_PDF_TOOLS_DIR / "vendor" / "pdf-lib.min.js"
+# Page routes that may use inline style/script and therefore get the tool CSP.
+TOOL_PAGE_PATHS = {"/tools/timezone-meeting-planner", LOCAL_PDF_TOOLS_PATH, LOCAL_PDF_TOOLS_PATH + "/index.html"}
+_ADSENSE_SCRIPT = "https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://adservice.google.com https://fundingchoicesmessages.google.com https://*.googleadservices.com https://*.adtrafficquality.google"
+_ADSENSE_IMG = "https://*.googlesyndication.com https://*.google.com https://*.gstatic.com https://*.doubleclick.net https://*.googleusercontent.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google"
+_ADSENSE_CONNECT = "https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://*.googletagmanager.com https://*.adtrafficquality.google"
+_ADSENSE_FRAME = "https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.googleadservices.com https://tpc.googlesyndication.com https://*.adtrafficquality.google"
 SITE_CSP = ("default-src 'none'; style-src 'self'; "
             f"script-src 'self' {_ADSENSE_SCRIPT}; img-src 'self' data: {_ADSENSE_IMG}; "
             f"connect-src 'self' {_ADSENSE_CONNECT}; frame-src {_ADSENSE_FRAME}; "
@@ -64,7 +70,7 @@ def create_app(store: Path = DEFAULT_STORE, *, pilot_token: str | None = None,
         else:
             response = await call_next(request)
         public_cache = public_shell and public_reader is None
-        tool_route = request.url.path.rstrip("/") == "/tools/timezone-meeting-planner"
+        tool_route = request.url.path.rstrip("/") in TOOL_PAGE_PATHS
         response.headers.update({"Cache-Control": "public, max-age=300" if public_cache else "no-store",
                                  "CDN-Cache-Control": "max-age=300" if public_cache else "no-store",
                                  "Vercel-CDN-Cache-Control": "max-age=300" if public_cache else "no-store",
@@ -135,7 +141,7 @@ def create_app(store: Path = DEFAULT_STORE, *, pilot_token: str | None = None,
         if not public_shell:
             return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>', media_type="application/xml")
         urls = "".join(f"<url><loc>https://www.aipath.kr{path}</loc></url>"
-                       for path in ("/", "/tools/timezone-meeting-planner/", "/privacy"))
+                       for path in ("/", "/tools/timezone-meeting-planner/", "/tools/local-pdf-tools/", "/privacy"))
         return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + "</urlset>", media_type="application/xml")
 
     @app.head("/ads.txt")
@@ -156,6 +162,27 @@ def create_app(store: Path = DEFAULT_STORE, *, pilot_token: str | None = None,
     @app.get("/tools/timezone-meeting-planner/", response_class=HTMLResponse)
     def timezone_planner():
         return HTMLResponse(PLANNER_PATH.read_text(encoding="utf-8"))
+
+    # The PDF tool loads vendor/pdf-lib.min.js by relative URL, so the slash-less
+    # path must redirect to the trailing-slash URL for the asset to resolve.
+    @app.head(LOCAL_PDF_TOOLS_PATH)
+    @app.get(LOCAL_PDF_TOOLS_PATH)
+    def local_pdf_tools_redirect(request: Request):
+        query = request.url.query
+        location = LOCAL_PDF_TOOLS_PATH + "/" + (f"?{query}" if query else "")
+        return RedirectResponse(location, status_code=308)
+
+    @app.head(LOCAL_PDF_TOOLS_PATH + "/")
+    @app.head(LOCAL_PDF_TOOLS_PATH + "/index.html")
+    @app.get(LOCAL_PDF_TOOLS_PATH + "/", response_class=HTMLResponse)
+    @app.get(LOCAL_PDF_TOOLS_PATH + "/index.html", response_class=HTMLResponse)
+    def local_pdf_tools():
+        return HTMLResponse(LOCAL_PDF_TOOLS_INDEX.read_text(encoding="utf-8"))
+
+    @app.head(LOCAL_PDF_TOOLS_PATH + "/vendor/pdf-lib.min.js")
+    @app.get(LOCAL_PDF_TOOLS_PATH + "/vendor/pdf-lib.min.js")
+    def local_pdf_tools_vendor():
+        return FileResponse(LOCAL_PDF_TOOLS_VENDOR, media_type="application/javascript; charset=utf-8")
 
     @app.head("/{path:path}", response_class=HTMLResponse)
     @app.get("/{path:path}", response_class=HTMLResponse)

@@ -4,6 +4,7 @@ import ipaddress
 import json
 import secrets
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
@@ -140,8 +141,15 @@ def create_app(store: Path = DEFAULT_STORE, *, pilot_token: str | None = None,
     def sitemap():
         if not public_shell:
             return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>', media_type="application/xml")
-        urls = "".join(f"<url><loc>https://www.aipath.kr{path}</loc></url>"
-                       for path in ("/", "/tools/timezone-meeting-planner/", "/tools/local-pdf-tools/", "/privacy"))
+        try:
+            articles, _ = snapshot("public")
+        except (ValueError, OSError, StopIteration):
+            articles = []
+        paths = ["/", "/tools/timezone-meeting-planner/", "/tools/local-pdf-tools/", "/privacy",
+                 "/ai-now", "/ai-tips", "/prompt-lab", "/editorial-policy"]
+        paths += [article["path"] for article in articles]
+        urls = "".join(f"<url><loc>{xml_escape('https://www.aipath.kr' + path)}</loc></url>"
+                       for path in dict.fromkeys(paths))
         return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + "</urlset>", media_type="application/xml")
 
     @app.head("/ads.txt")
